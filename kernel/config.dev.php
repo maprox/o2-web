@@ -401,14 +401,31 @@ $config = [
         // Геокодер по умолчанию обязательно писать с большой буквы
         // Google исключён из цепочки: без API-ключа он отвечает только
         // REQUEST_DENIED, а его сокет подвешивал воркер packet.receive
+        //
+        // Maprox теперь указывает на self-hosted Nominatim внутри
+        // кластера (service nominatim в ns geocoder, порт 8080, отклик
+        // ~14 мс). Прежний адрес 51.15.137.164:8080 мёртв (connection
+        // refused): каждый пакет платил за это коннект-фейлом и
+        // уходил в публичный nominatim.openstreetmap.org с вежливым
+        // лимитом ~1 запрос/с, из-за чего слив бэклога в 33 521 пакета
+        // упирался в 429. Публичный Nominatim (Openlayers) остаётся
+        // резервом на случай отказа кластерного инстанса.
         'query' => ['Maprox', 'Openlayers'],
         // Параметры всех геокодеров
         'maprox' => [
-            'url' => 'http://51.15.137.164:8080/search?' .
+            // Canonical правки — этот файл в ветке main (образ job-подов
+            // пересобирается из репозитория вручную, когда появится
+            // docker-машина). ConfigMap job-geocoder-fix, который
+            // монтирует kernel/config.dev.php в ns o2, — временный
+            // носитель для уже запущенных подов; его содержимое
+            // синхронизировано с этим блоком (значение url/urlReverse
+            // совпадает побайтово, различается только перенос строк).
+            'url' =>
+                'http://nominatim.geocoder.svc.cluster.local:8080/search?' .
                 'format=json&zoom=18&addressdetails=1&',
-            'urlReverse' => 'http://51.15.137.164:8080/reverse?' .
-                'format=json&zoom=18&addressdetails=1&' .
-                'accept-language=ru_RU',
+            'urlReverse' =>
+                'http://nominatim.geocoder.svc.cluster.local:8080/reverse?' .
+                'format=json&zoom=18&addressdetails=1&accept-language=ru_RU',
             'timeout' => 5,
         ],
         'google' => [
