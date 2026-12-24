@@ -15,6 +15,12 @@ class Falcon_Geocoder_Abstract
      */
     protected $_baseUrl = '';
     protected $_baseUrlReverse = '';
+
+    /**
+     * Request timeout of the provider, seconds (from config).
+     * Clamped by the REQUEST_TIMEOUT constant.
+     * @var int
+     */
     protected $_timeout = 1;
 
     /**
@@ -32,6 +38,19 @@ class Falcon_Geocoder_Abstract
     const GEOCODER_DOWN = 4070;
 
     /*
+     * Hard limit of the whole HTTP request, seconds.
+     * CURLOPT_CONNECTTIMEOUT limits only the connection phase, so a provider
+     * which accepts the connection but never answers keeps the worker blocked
+     * forever (packet.receive hang on 2026-12-03).
+     */
+    const REQUEST_TIMEOUT = 5;
+
+    /*
+     * Hard limit of the connection phase, seconds (for every provider)
+     */
+    const CONNECT_TIMEOUT = 2;
+
+    /*
      * Get server response
      * @param String $url
      */
@@ -43,7 +62,14 @@ class Falcon_Geocoder_Abstract
             curl_setopt($handler, CURLOPT_URL, $url);
             curl_setopt($handler, CURLOPT_HEADER, 0);
             curl_setopt($handler, CURLOPT_RETURNTRANSFER, 1);
-            curl_setopt($handler, CURLOPT_CONNECTTIMEOUT, $this->_timeout);
+            // Providers answer 301 (http -> https), e.g. nominatim; without
+            // following the redirect the response body is empty.
+            curl_setopt($handler, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($handler, CURLOPT_MAXREDIRS, 3);
+            curl_setopt(
+                $handler, CURLOPT_CONNECTTIMEOUT, self::CONNECT_TIMEOUT);
+            curl_setopt(
+                $handler, CURLOPT_TIMEOUT, $this->getRequestTimeout());
             curl_setopt($handler, CURLOPT_HTTPHEADER, $this->_headers);
             $result = curl_exec($handler);
             curl_close($handler);
@@ -51,6 +77,16 @@ class Falcon_Geocoder_Abstract
             // silent
         }
         return $result;
+    }
+
+    /*
+     * Request timeout of this provider: the configured value clamped by the
+     * hard cap, so no provider can block a worker longer than REQUEST_TIMEOUT
+     * @return {int}
+     */
+    protected function getRequestTimeout()
+    {
+        return max(1, min(self::REQUEST_TIMEOUT, (int) $this->_timeout));
     }
 
     /*

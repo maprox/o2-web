@@ -399,7 +399,9 @@ $config = [
     //карты - api ключи, адреса URL и прочие параметра
     'geocoder' => [
         // Геокодер по умолчанию обязательно писать с большой буквы
-        'query' => ['Maprox', 'Google', 'Openlayers'],
+        // Google исключён из цепочки: без API-ключа он отвечает только
+        // REQUEST_DENIED, а его сокет подвешивал воркер packet.receive
+        'query' => ['Maprox', 'Openlayers'],
         // Параметры всех геокодеров
         'maprox' => [
             'url' => 'http://51.15.137.164:8080/search?' .
